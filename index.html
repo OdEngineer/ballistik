@@ -413,7 +413,7 @@ function renderData(){
   app.innerHTML=`<div class="card"><h2>Sicherung nach außen</h2><div class="mut">Für Handyverlust oder -wechsel: „Sichern“ öffnet das Teilen-Menü – z. B. Google Drive, Mail oder WhatsApp wählen. Auf dem neuen Handy die Datei mit „Importieren“ einlesen.</div>
   <div class="mut" style="margin-top:6px">Letzte Sicherung: <b>${le}</b>${db.dirty&&db.lastExport?' · seitdem geändert':''}</div>
   <div class="btns"><button class="b" onclick="exportData()">Sichern</button><button class="b s" onclick="document.getElementById('imp').click()">Importieren</button></div>
-  <input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="importData(this.files[0])">
+  <input type="file" id="imp" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="importData(this.files[0])">
   <div class="mut" style="margin-top:10px">${db.rifles.length} Gewehre · ${db.bullets.length} Geschosse · ${db.ranges.length} Plätze</div></div>
   <div class="card"><h2>Automatische Sicherungen</h2><div class="mut">Wird bei jedem Schließen der App auf diesem Handy angelegt (letzte 10 Stände). Schützt vor Fehlbedienung – nicht vor Handyverlust.</div><div id="snaps" style="margin-top:6px"></div></div>
   <div class="card"><h2>Geschossdatenbank</h2><div class="mut">${gdb()?gdb().length+' Geschosse auf diesem Handy.':'Noch nicht geladen.'} Die Datei „geschosse.json“ wird einmal pro Handy geladen.</div>
@@ -425,7 +425,9 @@ async function exportData(){
   const name='ballistik-sicherung-'+new Date().toISOString().slice(0,10)+'.json';
   const file=new File([JSON.stringify(db,null,2)],name,{type:'application/json'});
   let ok=false;
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Ballistik-Sicherung'});ok=true;}}
+  // Android teilt nur bestimmte Dateitypen – als Textdatei geht das Teilen-Menü auf
+  const tfile=new File([JSON.stringify(db,null,2)],name.replace('.json','.txt'),{type:'text/plain'});
+  try{if(navigator.canShare&&navigator.canShare({files:[tfile]})){await navigator.share({files:[tfile],title:'Ballistik-Sicherung'});ok=true;}}
   catch(e){if(e.name==='AbortError')return;}
   if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();}
   db.lastExport=Date.now();db.dirty=false;save(true);if(tab==='data')renderData();
