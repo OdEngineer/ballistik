@@ -157,7 +157,9 @@ const SCHEMA={
       {k:'bulletId',l:'Geschoss',opts:()=>db.bullets.map(b=>[b.id,b.name])},
       {k:'v0',l:'V0 (m/s)',n:1},
       {k:'v0Temp',l:'Temperatur bei der V0-Messung (°C)',n:1},
-      {k:'v0Sens',l:'V0-Änderung pro °C (m/s, z. B. 0,5 – leer = keine)',n:1},
+      {k:'v0b',l:'2. Messung: V0 (m/s, optional – z. B. im Winter)',n:1},
+      {k:'v0bTemp',l:'2. Messung: Temperatur (°C)',n:1},
+      {k:'v0Sens',l:'V0-Änderung pro °C (m/s) – wird aus beiden Messungen berechnet, leer = keine',n:1},
       {k:'sightH',l:'Visierhöhe über Laufachse (mm)',n:1},
       {k:'zero',l:'Fleckschussentfernung (m)',n:1},
       {k:'zeroIncl',l:'Neigung beim Einschießen (°, minus = bergab, leer = eben)',n:1},
@@ -239,6 +241,7 @@ function saveEdit(){
   readForm();const{kind,o,isNew}=edit,s=SCHEMA[kind];
   const miss=s.req.filter(k=>o[k]==null||o[k]==='');
   if(miss.length){alert('Bitte ausfüllen: '+miss.map(k=>s.fields.find(f=>f.k===k).l).join(', '));return;}
+  if(kind==='rifles'&&o.v0b!=null&&o.v0bTemp!=null&&o.v0Temp!=null&&o.v0bTemp!==o.v0Temp){o.v0Sens=Math.round((o.v0b-o.v0)/(o.v0bTemp-o.v0Temp)*100)/100;alert('V0-Änderung: '+String(o.v0Sens).replace('.',',')+' m/s pro °C');}
   if(kind==='ranges')o.lanes=o.lanes.filter(l=>l.d!=null&&l.d>0).sort((a,b)=>a.d-b.d);
   if(isNew)db[kind].push(o);else db[kind][db[kind].findIndex(x=>x.id===o.id)]=o;
   save();edit=null;render();
