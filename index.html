@@ -130,7 +130,7 @@ const KEY='ballistik_v1';
 function blank(){return{version:1,rifles:[],bullets:[],ranges:[],weather:{t:15,p:1013,rh:50,ws:0,wc:3},last:{rifleId:'',rangeId:'',d:300,incl:0}};}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.version)return Object.assign(blank(),s);}catch(e){}return blank();}
 let db=load();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){alert('Speichern fehlgeschlagen.');}}
+function save(keep){if(!keep)db.dirty=true;try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){alert('Speichern fehlgeschlagen.');}}
 const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=v=>{if(v===null||v===undefined||v==='')return null;const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?null:n;};
@@ -255,6 +255,7 @@ function renderCalc(){
   <div><label>Schießplatz</label><select onchange="db.last.rangeId=this.value;db.last.lane=0;save();renderCalc()"><option value="">– freie Distanz –</option>${db.ranges.map(r=>`<option value="${r.id}"${r.id===L.rangeId?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div></div>`;
   if(!rg)h+=`<div class="row"><div><label>Distanz (m)</label><input inputmode="decimal" value="${esc(L.d)}" oninput="db.last.d=num(this.value);save();results()"></div><div><label>Neigung (°)</label><input inputmode="decimal" value="${esc(L.incl)}" oninput="db.last.incl=num(this.value);save();results()"></div></div>`;
   else if(rg.notes)h+=`<div class="note">${esc(rg.notes)}</div>`;
+  if(db.dirty&&(!db.lastExport||Date.now()-db.lastExport>7*864e5))h+=`<div class="note" onclick="go('data')" style="cursor:pointer">Deine Daten wurden ${db.lastExport?'seit über 7 Tagen':'noch nie'} nach außen gesichert. Hier tippen zum Sichern.</div>`;
   h+=`</div><div id="res"></div><div class="card"><h2>Wetter & Wind</h2><div class="row">
    <div><label>Temp. (°C)</label><input inputmode="decimal" data-w="t" value="${esc(w.t)}"></div>
    <div><label>Druck (hPa)</label><input inputmode="decimal" data-w="p" value="${esc(w.p)}"></div>
@@ -408,19 +409,26 @@ function importGdb(file){
 
 // ---------- Daten sichern ----------
 function renderData(){
-  app.innerHTML=`<div class="card"><h2>Sicherung</h2><div class="mut">Alle Daten liegen nur auf diesem Handy. Für einen Handywechsel: hier exportieren, Datei aufs neue Handy schicken, dort importieren.</div>
-  <div class="btns"><button class="b" onclick="exportData()">Exportieren</button><button class="b s" onclick="document.getElementById('imp').click()">Importieren</button></div>
+  const le=db.lastExport?new Date(db.lastExport).toLocaleDateString('de-DE'):'noch nie';
+  app.innerHTML=`<div class="card"><h2>Sicherung nach außen</h2><div class="mut">Für Handyverlust oder -wechsel: „Sichern“ öffnet das Teilen-Menü – z. B. Google Drive, Mail oder WhatsApp wählen. Auf dem neuen Handy die Datei mit „Importieren“ einlesen.</div>
+  <div class="mut" style="margin-top:6px">Letzte Sicherung: <b>${le}</b>${db.dirty&&db.lastExport?' · seitdem geändert':''}</div>
+  <div class="btns"><button class="b" onclick="exportData()">Sichern</button><button class="b s" onclick="document.getElementById('imp').click()">Importieren</button></div>
   <input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="importData(this.files[0])">
   <div class="mut" style="margin-top:10px">${db.rifles.length} Gewehre · ${db.bullets.length} Geschosse · ${db.ranges.length} Plätze</div></div>
+  <div class="card"><h2>Automatische Sicherungen</h2><div class="mut">Wird bei jedem Schließen der App auf diesem Handy angelegt (letzte 10 Stände). Schützt vor Fehlbedienung – nicht vor Handyverlust.</div><div id="snaps" style="margin-top:6px"></div></div>
   <div class="card"><h2>Geschossdatenbank</h2><div class="mut">${gdb()?gdb().length+' Geschosse auf diesem Handy.':'Noch nicht geladen.'} Die Datei „geschosse.json“ wird einmal pro Handy geladen.</div>
   <div class="btns"><button class="b s" onclick="document.getElementById('gimp').click()">Geschossdatenbank laden</button></div>
   <input type="file" id="gimp" accept=".json,application/json" style="display:none" onchange="importGdb(this.files[0])"></div>`;
+  snapList();
 }
-function exportData(){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));
-  a.download='ballistik-sicherung-'+new Date().toISOString().slice(0,10)+'.json';
-  document.body.appendChild(a);a.click();a.remove();
+async function exportData(){
+  const name='ballistik-sicherung-'+new Date().toISOString().slice(0,10)+'.json';
+  const file=new File([JSON.stringify(db,null,2)],name,{type:'application/json'});
+  let ok=false;
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Ballistik-Sicherung'});ok=true;}}
+  catch(e){if(e.name==='AbortError')return;}
+  if(!ok){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();}
+  db.lastExport=Date.now();db.dirty=false;save(true);if(tab==='data')renderData();
 }
 function importData(file){
   if(!file)return;const fr=new FileReader();
@@ -429,6 +437,20 @@ function importData(file){
     catch(e){alert('Die Datei ist keine gültige Sicherung.');}};
   fr.readAsText(file);
 }
+// ---------- Automatische Sicherung beim Schließen (IndexedDB, letzte 10 Stände) ----------
+const AB={open(){return new Promise((ok,no)=>{const r=indexedDB.open('ballistik-backup',1);r.onupgradeneeded=()=>r.result.createObjectStore('snap',{keyPath:'t'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});},
+  async all(){const d=await this.open();return new Promise(ok=>{const q=d.transaction('snap').objectStore('snap').getAll();q.onsuccess=()=>ok(q.result.sort((a,b)=>b.t-a.t));q.onerror=()=>ok([]);});},
+  async add(){try{const data=JSON.stringify(db);const list=await this.all();if(list[0]&&list[0].data===data)return;
+    const d=await this.open();const tx=d.transaction('snap','readwrite'),st=tx.objectStore('snap');st.put({t:Date.now(),data});
+    list.slice(9).forEach(x=>st.delete(x.t));}catch(e){}}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')AB.add();});
+addEventListener('pagehide',()=>AB.add());
+async function restoreSnap(t){const s=(await AB.all()).find(x=>x.t===t);if(!s)return;
+  if(confirm('Aktuelle Daten durch den Stand vom '+new Date(t).toLocaleString('de-DE')+' ersetzen?')){db=Object.assign(blank(),JSON.parse(s.data));save();go('calc');}}
+async function snapList(){const el=document.getElementById('snaps');if(!el)return;const l=await AB.all();
+  el.innerHTML=l.length?l.map(x=>{const d=JSON.parse(x.data);return `<div class="item" onclick="restoreSnap(${x.t})"><div>${new Date(x.t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</div><div class="mut">${d.rifles.length} Gewehre · ${d.ranges.length} Plätze – antippen zum Wiederherstellen</div></div>`}).join(''):'<div class="mut">Noch keine. Die erste entsteht, wenn du die App schließt.</div>';}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 </script>
 </body>
