@@ -140,6 +140,9 @@ const num=v=>{if(v===null||v===undefined||v==='')return null;const n=parseFloat(
 const f1=(n,d=1)=>n==null?'':n.toFixed(d);
 const app=document.getElementById('app');
 
+// Temperaturkoeffizienten laut Reload Swiss (Mittelwerte, m/s pro °C)
+const POWDERS=[['RS36','7,62×39',0.60],['RS40','.223 Rem',0.45],['RS50','.308 Win',0.70],['RS52','.308 Win',0.55],['RS60','8×68 S',0.25],['RS62','.270 Win',0.90],['RS70','.300 Win Mag',0.45],['RS76','7 mm Rem Mag',0.20],['RS80','.338 Lapua Mag',0.20]];
+function powderPick(v){const p=POWDERS.find(x=>x[0]===v);const el=document.getElementById('f_v0Sens');if(p&&el)el.value=String(p[2]).replace('.',',');}
 const SCHEMA={
   bullets:{title:'Geschosse',one:'Geschoss',req:['name','weight','bc'],
     sub:o=>`${o.weight??'?'} gr · BC ${o.bc??'?'} ${o.model||'G7'}`,
@@ -159,7 +162,8 @@ const SCHEMA={
       {k:'v0Temp',l:'Temperatur bei der V0-Messung (°C)',n:1},
       {k:'v0b',l:'2. Messung: V0 (m/s, optional – z. B. im Winter)',n:1},
       {k:'v0bTemp',l:'2. Messung: Temperatur (°C)',n:1},
-      {k:'v0Sens',l:'V0-Änderung pro °C (m/s) – wird aus beiden Messungen berechnet, leer = keine',n:1},
+      {k:'powder',l:'Pulver (trägt die V0-Änderung ein)',opts:()=>[['','– eigener Wert –'],...POWDERS.map(p=>[p[0],`Reload Swiss ${p[0]} (${p[1]}) – ${String(p[2]).replace('.',',')} m/s/°C`])],on:'powderPick(this.value)'},
+      {k:'v0Sens',l:'V0-Änderung pro °C (m/s) – aus Pulver oder aus 2 Messungen, leer = keine',n:1},
       {k:'sightH',l:'Visierhöhe über Laufachse (mm)',n:1},
       {k:'zero',l:'Fleckschussentfernung (m)',n:1},
       {k:'zeroIncl',l:'Neigung beim Einschießen (°, minus = bergab, leer = eben)',n:1},
@@ -212,7 +216,7 @@ function startEdit(kind,id){
 }
 function field(f,o){
   const v=o[f.k];
-  if(f.opts)return `<label>${f.l}</label><select id="f_${f.k}">${f.opts().map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
+  if(f.opts)return `<label>${f.l}</label><select id="f_${f.k}"${f.on?` onchange="${f.on}"`:''}>${f.opts().map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
   if(f.area)return `<label>${f.l}</label><textarea id="f_${f.k}">${esc(v)}</textarea>`;
   return `<label>${f.l}</label><input id="f_${f.k}" ${f.n?'inputmode="decimal"':''} value="${esc(v)}">`;
 }
