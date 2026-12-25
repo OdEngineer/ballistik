@@ -91,9 +91,9 @@ function sim(p,ang,incl,X){
     x=nx;y=ny;vx=nvx;vy=nvy;t+=dt;
   }
 }
-function zeroAngle(p,Z){
+function zeroAngle(p,Z,zi){
   let a=p.sh/Z;
-  for(let i=0;i<25;i++){const r=sim(p,a,0,Z);if(!r)break;if(Math.abs(r.y)<1e-6)break;a-=r.y/Z;}
+  for(let i=0;i<25;i++){const r=sim(p,a,zi||0,Z);if(!r)break;if(Math.abs(r.y)<1e-6)break;a-=r.y/Z;}
   return a;
 }
 // Stabilität nach Miller (für Drallabdrift), braucht Geschosslänge
@@ -110,7 +110,9 @@ function solve(r,b,w,targets){
   const{rho,c}=atmo(w.t,w.p,w.rh);
   const steps=Array.isArray(b.bcSteps)&&b.bcSteps.length>1?b.bcSteps:null;
   const p={v0:r.v0,bc:b.bc,steps,model:b.model,sh:r.sightH/1000,rho,c};
-  const za=zeroAngle(p,r.zero), sg=stability(b,r,w);
+  // Fleck: mit Neigung und (optional) Wetter vom Einschießtag
+  const za0=(r.zeroT!=null||r.zeroP!=null)?atmo(r.zeroT??w.t,r.zeroP??w.p,w.rh):{rho,c};
+  const za=zeroAngle(Object.assign({},p,{rho:za0.rho,c:za0.c}),r.zero,(r.zeroIncl||0)*Math.PI/180), sg=stability(b,r,w);
   const wc=(w.ws||0)*Math.sin((w.wc||0)*Math.PI/6); // + = Wind von rechts
   return targets.map(tg=>{
     const s=sim(p,za,(tg.incl||0)*Math.PI/180,tg.d);
@@ -146,13 +148,16 @@ const SCHEMA={
       {k:'model',l:'Widerstandsmodell',opts:()=>[['G7','G7'],['G1','G1']]},
       {k:'length',l:'Geschosslänge (mm, optional – für Drallabdrift)',n:1}]},
   rifles:{title:'Gewehre',one:'Gewehr',req:['name','bulletId','v0','sightH','zero'],
-    sub:o=>{const b=db.bullets.find(x=>x.id===o.bulletId);return `${b?esc(b.name):'kein Geschoss'} · V0 ${o.v0??'?'} m/s · Fleck ${o.zero??'?'} m`;},
+    sub:o=>{const b=db.bullets.find(x=>x.id===o.bulletId);return `${b?esc(b.name):'kein Geschoss'} · V0 ${o.v0??'?'} m/s · Fleck ${o.zero??'?'} m${o.zeroIncl?' bei '+o.zeroIncl+'°':''}`;},
     fields:[
       {k:'name',l:'Name'},
       {k:'bulletId',l:'Geschoss',opts:()=>db.bullets.map(b=>[b.id,b.name])},
       {k:'v0',l:'V0 (m/s)',n:1},
       {k:'sightH',l:'Visierhöhe über Laufachse (mm)',n:1},
       {k:'zero',l:'Fleckschussentfernung (m)',n:1},
+      {k:'zeroIncl',l:'Neigung beim Einschießen (°, minus = bergab, leer = eben)',n:1},
+      {k:'zeroT',l:'Temperatur beim Einschießen (°C, optional)',n:1},
+      {k:'zeroP',l:'Luftdruck beim Einschießen (hPa, optional)',n:1},
       {k:'twist',l:'Drall (Zoll pro Umdrehung, z. B. 10)',n:1},
       {k:'twistDir',l:'Drallrichtung',opts:()=>[['R','rechts'],['L','links']]},
       {k:'unit',l:'Einheit Zielfernrohr',opts:()=>[['MRAD','MRAD'],['MOA','MOA']]},
