@@ -3,41 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#2f3d29">
 <title>Ballistik</title>
 <style>
-:root{--bg:#111;--card:#1c1c1e;--line:#333;--fg:#eee;--mut:#9a9a9a;--acc:#f5a524}
+:root{--bg:#eef0ea;--card:#fff;--line:#dfe2da;--fg:#1d2419;--mut:#667060;--head:#2f3d29;--acc:#e8590c;--hero:#2f3d29}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding-bottom:76px}
-header{padding:12px 16px;font-weight:700;font-size:18px;border-bottom:1px solid var(--line)}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding-bottom:84px}
+header{padding:14px 16px;font-weight:800;font-size:20px;background:var(--head);color:#fff;letter-spacing:.3px}
+header span{color:#f5a524}
 main{padding:12px;max-width:720px;margin:0 auto}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#000;border-top:1px solid var(--line)}
-nav button{flex:1;padding:16px 2px;background:none;border:0;color:var(--mut);font-size:13px}
-nav button.on{color:var(--acc);font-weight:700}
-.card{background:var(--card);border-radius:10px;padding:12px;margin-bottom:12px}
-label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
-input,select,textarea{width:100%;padding:10px;font-size:16px;background:#2a2a2c;color:var(--fg);border:1px solid var(--line);border-radius:8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+nav button{flex:1;padding:18px 2px;background:none;border:0;color:var(--mut);font-size:13px;font-weight:600}
+nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px;font-weight:600}
+input,select,textarea{width:100%;padding:12px;font-size:17px;background:#f7f8f5;color:var(--fg);border:1px solid #cfd4c8;border-radius:10px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);border-color:transparent}
 textarea{min-height:70px}
 .row{display:flex;gap:8px;align-items:flex-end}.row>*{flex:1;min-width:0}
-button.b{padding:12px 14px;font-size:15px;border-radius:8px;border:0;background:var(--acc);color:#000;font-weight:600}
-button.s{background:#333;color:var(--fg)}
-button.d{background:#6a1f1f;color:#fff}
-button.x{flex:0 0 44px;padding:10px 0;background:#333;color:#fff;border:0;border-radius:8px;font-size:16px}
+button.b{padding:13px 16px;font-size:15px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-weight:700}
+button.s{background:#e4e7df;color:var(--fg)}
+button.d{background:#c92a2a;color:#fff}
+button.x{flex:0 0 46px;padding:12px 0;background:#e4e7df;color:var(--fg);border:0;border-radius:10px;font-size:16px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .item{padding:14px 4px;border-bottom:1px solid var(--line);cursor:pointer}
 .item:last-child{border:0}
 .mut{color:var(--mut);font-size:13px}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{padding:9px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-th{color:var(--mut);font-weight:500;font-size:12px}
-th:first-child,td:first-child{text-align:left}
-td.big{font-size:18px;font-weight:700;color:var(--acc)}
-h2{font-size:16px;margin:0 0 6px}
-.note{white-space:pre-wrap;font-size:14px;color:#ccc;margin-top:6px}
+h2{font-size:17px;margin:0 0 6px}
+.note{white-space:pre-wrap;font-size:14px;color:#4b5446;background:#fff8e6;border-left:4px solid #f5a524;padding:8px 10px;border-radius:6px;margin-top:10px}
+/* Ergebnis */
+.hero{background:var(--hero);color:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 4px 14px rgba(47,61,41,.35)}
+.hero .top{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;opacity:.9}
+.hero .top b{font-size:22px;opacity:1}
+.hero .vals{display:flex;gap:10px;margin-top:10px}
+.hero .val{flex:1;background:rgba(255,255,255,.1);border-radius:12px;padding:10px 12px}
+.hero .lbl{font-size:13px;text-transform:uppercase;letter-spacing:1px;opacity:.8}
+.hero .num{font-size:48px;font-weight:800;line-height:1.05;color:#ffb347;font-variant-numeric:tabular-nums}
+.hero .clk{font-size:16px;font-weight:600}
+.hero .foot{margin-top:10px;font-size:13px;opacity:.8}
+.lanes{background:#fff;border-radius:14px;overflow:hidden;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.lane{display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;font-variant-numeric:tabular-nums}
+.lane:last-child{border:0}
+.lane.sel{background:#fff1e6;box-shadow:inset 5px 0 0 var(--acc)}
+.lane .d{flex:0 0 92px;font-size:19px;font-weight:800}
+.lane .d small{display:block;font-size:12px;font-weight:600;color:var(--mut)}
+.lane .u,.lane .s{flex:1;text-align:right;font-size:24px;font-weight:800;color:var(--acc)}
+.lane .s{color:var(--head)}
+.lane small.c{display:block;font-size:12px;font-weight:600;color:var(--mut)}
 </style>
 </head>
 <body>
-<header>Ballistik</header>
+<header>Ballistik<span>.</span></header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <script>
@@ -228,10 +244,10 @@ function renderCalc(){
   if(!db.rifles.find(r=>r.id===L.rifleId))L.rifleId=db.rifles[0].id;
   const rg=db.ranges.find(r=>r.id===L.rangeId);
   let h=`<div class="card"><div class="row"><div><label>Gewehr</label><select onchange="db.last.rifleId=this.value;save();renderCalc()">${db.rifles.map(r=>`<option value="${r.id}"${r.id===L.rifleId?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div>
-  <div><label>Schießplatz</label><select onchange="db.last.rangeId=this.value;save();renderCalc()"><option value="">– freie Distanz –</option>${db.ranges.map(r=>`<option value="${r.id}"${r.id===L.rangeId?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div></div>`;
+  <div><label>Schießplatz</label><select onchange="db.last.rangeId=this.value;db.last.lane=0;save();renderCalc()"><option value="">– freie Distanz –</option>${db.ranges.map(r=>`<option value="${r.id}"${r.id===L.rangeId?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div></div>`;
   if(!rg)h+=`<div class="row"><div><label>Distanz (m)</label><input inputmode="decimal" value="${esc(L.d)}" oninput="db.last.d=num(this.value);save();results()"></div><div><label>Neigung (°)</label><input inputmode="decimal" value="${esc(L.incl)}" oninput="db.last.incl=num(this.value);save();results()"></div></div>`;
   else if(rg.notes)h+=`<div class="note">${esc(rg.notes)}</div>`;
-  h+=`</div><div class="card"><h2>Wetter & Wind</h2><div class="row">
+  h+=`</div><div id="res"></div><div class="card"><h2>Wetter & Wind</h2><div class="row">
    <div><label>Temp. (°C)</label><input inputmode="decimal" data-w="t" value="${esc(w.t)}"></div>
    <div><label>Druck (hPa)</label><input inputmode="decimal" data-w="p" value="${esc(w.p)}"></div>
    <div><label>Feuchte (%)</label><input inputmode="decimal" data-w="rh" value="${esc(w.rh)}"></div></div>
@@ -240,8 +256,7 @@ function renderCalc(){
    <div class="btns"><button class="b ${K5.dev?'':'s'}" onclick="K5.dev?kestrelOff():kestrelOn()">${K5.dev?'Kestrel trennen':'Kestrel verbinden'}</button><button class="b s" id="wxbtn" onclick="fetchWx()">Wetter holen</button></div>
    <div class="mut" id="wxsrc" style="margin-top:6px">${wxSrcText()}</div>
    <div id="kwind"></div>
-   <div class="mut" style="margin-top:6px">Druck = Stationsdruck vor Ort (nicht auf Meereshöhe umgerechnet).</div></div>
-   <div class="card" id="res"></div>`;
+   <div class="mut" style="margin-top:6px">Druck = Stationsdruck vor Ort (nicht auf Meereshöhe umgerechnet).</div></div>`;
   app.innerHTML=h;
   app.querySelectorAll('[data-w]').forEach(el=>el.oninput=()=>{const k=el.dataset.w;db.weather[k]=num(el.value);if(['t','p','rh'].includes(k)){db.weather.src=null;const q=document.getElementById('wxsrc');if(q)q.innerHTML=wxSrcText();}save();results();});
   results();
@@ -255,16 +270,20 @@ function results(){
   const tg=rg?rg.lanes.map(l=>({d:l.d,incl:l.incl??rg.defIncl??0})):(L.d>0?[{d:L.d,incl:L.incl||0}]:[]);
   if(!tg.length){el.innerHTML=`<div class="mut">Keine Distanz angegeben.</div>`;return;}
   const moa=r.unit==='MOA',k=moa?1/0.290888:1,cl=r.click>0?r.click:null;
-  const out=solve(r,b,w,tg);
-  const fmtUp=v=>Math.abs(v*k)<0.05?'0':(v>0?'↑':'↓')+f1(Math.abs(v*k));
-  const fmtSide=v=>Math.abs(v*k)<0.05?'0':(v>0?'R':'L')+f1(Math.abs(v*k));
-  const clk=v=>cl?Math.round(Math.abs(v*k)/cl):'';
-  let h=`<h2>Korrekturen (${moa?'MOA':'MRAD'})</h2><table><tr><th>Dist.</th><th>Neig.</th><th>Höhe</th><th>Klicks</th><th>Seite</th><th>Klicks</th><th>v m/s</th></tr>`;
-  h+=out.map(o=>o.err?`<tr><td>${o.d} m</td><td colspan="6">nicht berechenbar</td></tr>`:
-    `<tr><td>${o.d} m</td><td>${o.incl?f1(o.incl)+'°':'–'}</td><td class="big">${fmtUp(o.up)}</td><td>${clk(o.up)}</td><td class="big">${fmtSide(o.side)}</td><td>${clk(o.side)}</td><td>${Math.round(o.v)}</td></tr>`).join('');
-  h+=`</table>`;
-  const o0=out.find(o=>!o.err);
-  if(o0)h+=`<div class="mut" style="margin-top:8px">${o0.sg?`Stabilität SG ${f1(o0.sg,2)} – Drallabdrift eingerechnet.`:'Drallabdrift nicht eingerechnet (Geschosslänge und Drall fehlen).'}</div>`;
+  const out=solve(r,b,w,tg),U=moa?'MOA':'MRAD';
+  const fmtUp=v=>Math.abs(v*k)<0.05?'0':(v>0?'↑ ':'↓ ')+f1(Math.abs(v*k));
+  const fmtSide=v=>Math.abs(v*k)<0.05?'0':(v>0?'R ':'L ')+f1(Math.abs(v*k));
+  const clk=v=>cl?Math.round(Math.abs(v*k)/cl)+' Klicks':'';
+  let sel=Math.min(L.lane||0,out.length-1);if(!rg)sel=0;
+  const o=out[sel];
+  let h='';
+  if(o.err)h+=`<div class="hero"><div class="top"><b>${o.d} m</b></div><div class="foot">Für diese Distanz nicht berechenbar.</div></div>`;
+  else h+=`<div class="hero"><div class="top"><b>${o.d} m</b><span>${o.incl?'Neigung '+f1(o.incl)+'°':'eben'} · ${U}</span></div>
+   <div class="vals"><div class="val"><div class="lbl">Höhe</div><div class="num">${fmtUp(o.up)}</div><div class="clk">${clk(o.up)}</div></div>
+   <div class="val"><div class="lbl">Seite</div><div class="num">${fmtSide(o.side)}</div><div class="clk">${clk(o.side)}</div></div></div>
+   <div class="foot">Auftreffgeschwindigkeit ${Math.round(o.v)} m/s · Flugzeit ${f1(o.t,2)} s${o.sg?'':' · ohne Drallabdrift'}</div></div>`;
+  if(rg&&out.length>1)h+=`<div class="lanes">`+out.map((x,i)=>`<div class="lane${i===sel?' sel':''}" onclick="db.last.lane=${i};save();results()"><div class="d">${x.d} m<small>${x.incl?f1(x.incl)+'°':'eben'}</small></div>`+
+    (x.err?`<div class="u">–</div><div class="s">–</div>`:`<div class="u">${fmtUp(x.up)}<small class="c">${clk(x.up)}</small></div><div class="s">${fmtSide(x.side)}<small class="c">${clk(x.side)}</small></div>`)+`</div>`).join('')+`</div>`;
   el.innerHTML=h;
 }
 // ---------- Wetter: Rangfolge Kestrel > DWD-Messstation > Wettermodell ----------
