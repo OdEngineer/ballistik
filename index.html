@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111111">
+<title>Ballistik</title>
+<style>
+:root{--bg:#111;--card:#1c1c1e;--line:#333;--fg:#eee;--mut:#9a9a9a;--acc:#f5a524}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding-bottom:76px}
+header{padding:12px 16px;font-weight:700;font-size:18px;border-bottom:1px solid var(--line)}
+main{padding:12px;max-width:720px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#000;border-top:1px solid var(--line)}
+nav button{flex:1;padding:16px 2px;background:none;border:0;color:var(--mut);font-size:13px}
+nav button.on{color:var(--acc);font-weight:700}
+.card{background:var(--card);border-radius:10px;padding:12px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+input,select,textarea{width:100%;padding:10px;font-size:16px;background:#2a2a2c;color:var(--fg);border:1px solid var(--line);border-radius:8px}
+textarea{min-height:70px}
+.row{display:flex;gap:8px;align-items:flex-end}.row>*{flex:1;min-width:0}
+button.b{padding:12px 14px;font-size:15px;border-radius:8px;border:0;background:var(--acc);color:#000;font-weight:600}
+button.s{background:#333;color:var(--fg)}
+button.d{background:#6a1f1f;color:#fff}
+button.x{flex:0 0 44px;padding:10px 0;background:#333;color:#fff;border:0;border-radius:8px;font-size:16px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.item{padding:14px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.item:last-child{border:0}
+.mut{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:500;font-size:12px}
+th:first-child,td:first-child{text-align:left}
+td.big{font-size:18px;font-weight:700;color:var(--acc)}
+h2{font-size:16px;margin:0 0 6px}
+.note{white-space:pre-wrap;font-size:14px;color:#ccc;margin-top:6px}
+</style>
+</head>
+<body>
+<header>Ballistik</header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+// ============ BALLISTIK-RECHNER ============
+// SOLVER START
+const G1=[[0,.2629],[.05,.2558],[.1,.2487],[.15,.2413],[.2,.2344],[.25,.2278],[.3,.2214],[.35,.2155],[.4,.2104],[.45,.2061],[.5,.2032],[.55,.202],[.6,.2034],[.7,.2165],[.725,.223],[.75,.2313],[.775,.2417],[.8,.2546],[.825,.2706],[.85,.2901],[.875,.3136],[.9,.3415],[.925,.3734],[.95,.4084],[.975,.4448],[1,.4805],[1.025,.5136],[1.05,.5427],[1.075,.5677],[1.1,.5883],[1.125,.6053],[1.15,.6191],[1.2,.6393],[1.25,.6518],[1.3,.6589],[1.35,.6621],[1.4,.6625],[1.45,.6607],[1.5,.6573],[1.55,.6528],[1.6,.6474],[1.65,.6413],[1.7,.6347],[1.75,.628],[1.8,.621],[1.85,.6141],[1.9,.6072],[1.95,.6003],[2,.5934],[2.05,.5867],[2.1,.5804],[2.15,.5743],[2.2,.5685],[2.25,.563],[2.3,.5577],[2.35,.5527],[2.4,.5481],[2.45,.5438],[2.5,.5397],[2.6,.5325],[2.7,.5264],[2.8,.5211],[2.9,.5168],[3,.5133],[3.2,.5084],[3.4,.5054],[3.6,.503],[3.8,.5016],[4,.5006],[4.5,.4994],[5,.4988]];
+const G7=[[0,.1198],[.05,.1197],[.1,.1196],[.15,.1194],[.2,.1193],[.25,.1194],[.3,.1194],[.35,.1194],[.4,.1193],[.45,.1193],[.5,.1194],[.55,.1193],[.6,.1194],[.65,.1197],[.7,.1202],[.725,.1207],[.75,.1215],[.775,.1226],[.8,.1242],[.825,.1266],[.85,.1306],[.875,.1368],[.9,.1464],[.925,.166],[.95,.2054],[.975,.2993],[1,.3803],[1.025,.4015],[1.05,.4043],[1.075,.4034],[1.1,.4014],[1.125,.3987],[1.15,.3955],[1.2,.3884],[1.25,.381],[1.3,.3732],[1.35,.3657],[1.4,.358],[1.5,.344],[1.55,.3376],[1.6,.3315],[1.65,.326],[1.7,.3209],[1.75,.316],[1.8,.3117],[1.85,.3078],[1.9,.3042],[1.95,.301],[2,.298],[2.1,.2922],[2.2,.2864],[2.3,.2807],[2.4,.2752],[2.5,.2697],[2.6,.2643],[2.7,.2588],[2.8,.2533],[2.9,.2479],[3,.2424],[3.2,.2313],[3.4,.2205],[3.6,.2106],[3.8,.2017],[4,.1935],[4.5,.1765],[5,.1618]];
+function cd(tab,m){
+  if(m<=tab[0][0])return tab[0][1];
+  for(let i=1;i<tab.length;i++){if(m<=tab[i][0]){const[a,ca]=tab[i-1],[b,cb]=tab[i];return ca+(cb-ca)*(m-a)/(b-a);}}
+  return tab[tab.length-1][1];
+}
+// Luftdichte und Schallgeschwindigkeit aus Temperatur (°C), Stationsdruck (hPa), Luftfeuchte (%)
+function atmo(tC,pHpa,rh){
+  const T=tC+273.15, es=6.1078*Math.pow(10,7.5*tC/(tC+237.3)), e=(rh/100)*es;
+  return{rho:((pHpa-e)*100)/(287.05*T)+(e*100)/(461.495*T), c:331.3*Math.sqrt(T/273.15)};
+}
+// Punktmassen-Simulation entlang der Visierlinie, Neigung über Schwerkraftkomponenten
+function sim(p,ang,incl,X){
+  const g=9.80665,K=Math.PI/(8*703.0696),tab=p.model==='G1'?G1:G7;
+  const bcAt=v=>{if(!p.steps)return p.bc;for(const[b,s]of p.steps)if(v>=s)return b;return p.steps[p.steps.length-1][0];};
+  const gx=-g*Math.sin(incl),gy=-g*Math.cos(incl),dt=0.0005;
+  let x=0,y=-p.sh,vx=p.v0*Math.cos(ang),vy=p.v0*Math.sin(ang),t=0;
+  const acc=(ux,uy)=>{const v=Math.hypot(ux,uy),a=p.rho*v*cd(tab,v/p.c)*K/bcAt(v);return[-a*ux+gx,-a*uy+gy];};
+  while(true){
+    if(t>15||vx<=0)return null;
+    const[ax1,ay1]=acc(vx,vy);
+    const[ax2,ay2]=acc(vx+ax1*dt,vy+ay1*dt);
+    const nvx=vx+(ax1+ax2)/2*dt,nvy=vy+(ay1+ay2)/2*dt;
+    const nx=x+(vx+nvx)/2*dt,ny=y+(vy+nvy)/2*dt;
+    if(nx>=X){const f=(X-x)/(nx-x);return{y:y+(ny-y)*f,t:t+dt*f,v:Math.hypot(vx+(nvx-vx)*f,vy+(nvy-vy)*f)};}
+    x=nx;y=ny;vx=nvx;vy=nvy;t+=dt;
+  }
+}
+function zeroAngle(p,Z){
+  let a=p.sh/Z;
+  for(let i=0;i<25;i++){const r=sim(p,a,0,Z);if(!r)break;if(Math.abs(r.y)<1e-6)break;a-=r.y/Z;}
+  return a;
+}
+// Stabilität nach Miller (für Drallabdrift), braucht Geschosslänge
+function stability(b,r,w){
+  if(!b.length||!r.twist||!b.caliber)return null;
+  const d=b.caliber/25.4,L=(b.length/25.4)/d,t=r.twist/d;
+  let sg=30*b.weight/(t*t*d*d*d*L*(1+L*L));
+  sg*=Math.cbrt(r.v0*3.28084/2800);
+  sg*=((w.t*9/5+32)+460)/519*(29.92/(w.p*0.0295300));
+  return sg;
+}
+// Ergebnis je Ziel: Höhe in mrad (+ = hoch), Seite in mrad (+ = rechts korrigieren)
+function solve(r,b,w,targets){
+  const{rho,c}=atmo(w.t,w.p,w.rh);
+  const steps=Array.isArray(b.bcSteps)&&b.bcSteps.length>1?b.bcSteps:null;
+  const p={v0:r.v0,bc:b.bc,steps,model:b.model,sh:r.sightH/1000,rho,c};
+  const za=zeroAngle(p,r.zero), sg=stability(b,r,w);
+  const wc=(w.ws||0)*Math.sin((w.wc||0)*Math.PI/6); // + = Wind von rechts
+  return targets.map(tg=>{
+    const s=sim(p,za,(tg.incl||0)*Math.PI/180,tg.d);
+    if(!s)return{d:tg.d,incl:tg.incl,err:true};
+    const lag=s.t-tg.d/r.v0;
+    let disp=-wc*lag; // Treffpunktverlagerung, + = rechts
+    if(sg){const sd=1.25*(sg+1.2)*Math.pow(s.t,1.83)*0.0254;disp+=(r.twistDir==='L'?-sd:sd);}
+    return{d:tg.d,incl:tg.incl,up:-s.y/tg.d*1000,side:-disp/tg.d*1000,t:s.t,v:s.v,e:0.5*b.weight*0.0000647989*s.v*s.v,sg};
+  });
+}
+// SOLVER END
+
+// ============ DATEN ============
+const KEY='ballistik_v1';
+function blank(){return{version:1,rifles:[],bullets:[],ranges:[],weather:{t:15,p:1013,rh:50,ws:0,wc:3},last:{rifleId:'',rangeId:'',d:300,incl:0}};}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.version)return Object.assign(blank(),s);}catch(e){}return blank();}
+let db=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){alert('Speichern fehlgeschlagen.');}}
+const uid=()=>Math.random().toString(36).slice(2,10);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>{if(v===null||v===undefined||v==='')return null;const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?null:n;};
+const f1=(n,d=1)=>n==null?'':n.toFixed(d);
+const app=document.getElementById('app');
+
+const SCHEMA={
+  bullets:{title:'Geschosse',one:'Geschoss',req:['name','weight','bc'],
+    sub:o=>`${o.weight??'?'} gr · BC ${o.bc??'?'} ${o.model||'G7'}`,
+    fields:[
+      {k:'name',l:'Name (z. B. Berger 215 Hybrid)'},
+      {k:'caliber',l:'Geschossdurchmesser (mm)',n:1},
+      {k:'weight',l:'Gewicht (grain)',n:1},
+      {k:'bc',l:'BC (Herstellerangabe)',n:1},
+      {k:'model',l:'Widerstandsmodell',opts:()=>[['G7','G7'],['G1','G1']]},
+      {k:'length',l:'Geschosslänge (mm, optional – für Drallabdrift)',n:1}]},
+  rifles:{title:'Gewehre',one:'Gewehr',req:['name','bulletId','v0','sightH','zero'],
+    sub:o=>{const b=db.bullets.find(x=>x.id===o.bulletId);return `${b?esc(b.name):'kein Geschoss'} · V0 ${o.v0??'?'} m/s · Fleck ${o.zero??'?'} m`;},
+    fields:[
+      {k:'name',l:'Name'},
+      {k:'bulletId',l:'Geschoss',opts:()=>db.bullets.map(b=>[b.id,b.name])},
+      {k:'v0',l:'V0 (m/s)',n:1},
+      {k:'sightH',l:'Visierhöhe über Laufachse (mm)',n:1},
+      {k:'zero',l:'Fleckschussentfernung (m)',n:1},
+      {k:'twist',l:'Drall (Zoll pro Umdrehung, z. B. 10)',n:1},
+      {k:'twistDir',l:'Drallrichtung',opts:()=>[['R','rechts'],['L','links']]},
+      {k:'unit',l:'Einheit Zielfernrohr',opts:()=>[['MRAD','MRAD'],['MOA','MOA']]},
+      {k:'click',l:'Klickwert (z. B. 0,1 MRAD oder 0,25 MOA)',n:1},
+      {k:'notes',l:'Notizen',area:1}]},
+  ranges:{title:'Schießplätze',one:'Schießplatz',req:['name'],
+    sub:o=>(o.lanes||[]).map(l=>l.d).filter(x=>x!=null).join(' / ')+' m',
+    fields:[
+      {k:'name',l:'Name'},
+      {k:'defIncl',l:'Standard-Neigung (°, minus = bergab)',n:1},
+      {k:'notes',l:'Notizen',area:1}]}
+};
+
+let tab='calc', edit=null;
+
+function go(t){tab=t;edit=null;render();}
+function render(){
+  const tabs=[['calc','Rechnen'],['rifles','Gewehre'],['bullets','Geschosse'],['ranges','Plätze'],['data','Daten']];
+  document.getElementById('nav').innerHTML=tabs.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  if(tab==='calc')renderCalc();
+  else if(tab==='data')renderData();
+  else if(edit)renderEdit();
+  else renderList(tab);
+  window.scrollTo(0,0);
+}
+
+// ---------- Listen & Bearbeiten ----------
+function renderList(kind){
+  const s=SCHEMA[kind],list=db[kind];
+  let h=`<div class="card"><h2>${s.title}</h2>`;
+  if(!list.length)h+=`<div class="mut">Noch nichts angelegt.</div>`;
+  h+=list.map(o=>`<div class="item" onclick="startEdit('${kind}','${o.id}')"><div>${esc(o.name)}</div><div class="mut">${s.sub(o)}</div></div>`).join('');
+  h+=`<div class="btns"><button class="b" onclick="startEdit('${kind}')">+ ${s.one} anlegen</button>${kind==='bullets'?'<button class="b s" onclick="dbPick()">Aus Datenbank</button>':''}</div></div>`;
+  if(kind==='rifles'&&!db.bullets.length)h+=`<div class="card mut">Tipp: Lege zuerst unter „Geschosse“ dein Geschoss an.</div>`;
+  app.innerHTML=h;
+}
+function startEdit(kind,id){
+  const o=id?JSON.parse(JSON.stringify(db[kind].find(x=>x.id===id))):{id:uid()};
+  if(!id){
+    if(kind==='rifles')Object.assign(o,{unit:'MRAD',click:0.1,twistDir:'R',sightH:50,zero:100,bulletId:db.bullets[0]?.id});
+    if(kind==='bullets')o.model='G7';
+    if(kind==='ranges')Object.assign(o,{defIncl:0,lanes:[{d:100,incl:null}]});
+  }
+  edit={kind,o,isNew:!id};render();
+}
+function field(f,o){
+  const v=o[f.k];
+  if(f.opts)return `<label>${f.l}</label><select id="f_${f.k}">${f.opts().map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
+  if(f.area)return `<label>${f.l}</label><textarea id="f_${f.k}">${esc(v)}</textarea>`;
+  return `<label>${f.l}</label><input id="f_${f.k}" ${f.n?'inputmode="decimal"':''} value="${esc(v)}">`;
+}
+function renderEdit(){
+  const{kind,o,isNew}=edit,s=SCHEMA[kind];
+  let h=`<div class="card"><h2>${isNew?'Neu: ':''}${s.one}</h2>`+s.fields.map(f=>field(f,o)).join('');
+  if(kind==='bullets'&&Array.isArray(o.bcSteps)&&o.bcSteps.length>1){
+    h+=`<div class="note">Mehrfach-BC (G1): ${o.bcSteps.map(([b,v])=>b+' ab '+v+' m/s').join(', ')}<br>Das Feld „BC“ wird dann nicht verwendet.</div><button class="b s" style="margin-top:6px" onclick="readForm();delete edit.o.bcSteps;renderEdit()">Mehrfach-BC entfernen</button>`;
+  }
+  if(kind==='ranges'){
+    h+=`<label>Distanzen (Neigung leer = Standard-Neigung)</label>`;
+    h+=(o.lanes||[]).map((l,i)=>`<div class="row" style="margin-bottom:6px"><div><input data-ld="${i}" inputmode="decimal" placeholder="Meter" value="${esc(l.d)}"></div><div><input data-li="${i}" inputmode="decimal" placeholder="Neigung °" value="${esc(l.incl)}"></div><button class="x" onclick="laneDel(${i})">✕</button></div>`).join('');
+    h+=`<button class="b s" onclick="laneAdd()">+ Distanz</button>`;
+  }
+  h+=`<div class="btns"><button class="b" onclick="saveEdit()">Speichern</button><button class="b s" onclick="edit=null;render()">Abbrechen</button>${isNew?'':'<button class="b d" onclick="delEdit()">Löschen</button>'}</div></div>`;
+  app.innerHTML=h;
+}
+function readForm(){
+  const{kind,o}=edit;
+  SCHEMA[kind].fields.forEach(f=>{const el=document.getElementById('f_'+f.k);if(el)o[f.k]=f.n?num(el.value):el.value.trim();});
+  if(kind==='ranges')o.lanes=(o.lanes||[]).map((l,i)=>({d:num(document.querySelector(`[data-ld="${i}"]`).value),incl:num(document.querySelector(`[data-li="${i}"]`).value)}));
+}
+function laneAdd(){readForm();edit.o.lanes.push({d:null,incl:null});renderEdit();}
+function laneDel(i){readForm();edit.o.lanes.splice(i,1);renderEdit();}
+function saveEdit(){
+  readForm();const{kind,o,isNew}=edit,s=SCHEMA[kind];
+  const miss=s.req.filter(k=>o[k]==null||o[k]==='');
+  if(miss.length){alert('Bitte ausfüllen: '+miss.map(k=>s.fields.find(f=>f.k===k).l).join(', '));return;}
+  if(kind==='ranges')o.lanes=o.lanes.filter(l=>l.d!=null&&l.d>0).sort((a,b)=>a.d-b.d);
+  if(isNew)db[kind].push(o);else db[kind][db[kind].findIndex(x=>x.id===o.id)]=o;
+  save();edit=null;render();
+}
+function delEdit(){
+  const{kind,o}=edit;
+  if(kind==='bullets'&&db.rifles.some(r=>r.bulletId===o.id)){alert('Dieses Geschoss ist noch einem Gewehr zugeordnet.');return;}
+  if(!confirm(`„${o.name}“ wirklich löschen?`))return;
+  db[kind]=db[kind].filter(x=>x.id!==o.id);save();edit=null;render();
+}
+
+// ---------- Rechnen ----------
+function renderCalc(){
+  if(!db.rifles.length){app.innerHTML=`<div class="card"><h2>Los geht's</h2><div class="mut">1. Unter „Geschosse“ ein Geschoss anlegen.<br>2. Unter „Gewehre“ ein Gewehr anlegen.<br>3. Optional unter „Plätze“ Schießplätze mit Distanzen und Neigung anlegen.</div></div>`;return;}
+  const L=db.last,w=db.weather;
+  if(!db.rifles.find(r=>r.id===L.rifleId))L.rifleId=db.rifles[0].id;
+  const rg=db.ranges.find(r=>r.id===L.rangeId);
+  let h=`<div class="card"><div class="row"><div><label>Gewehr</label><select onchange="db.last.rifleId=this.value;save();renderCalc()">${db.rifles.map(r=>`<option value="${r.id}"${r.id===L.rifleId?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div>
+  <div><label>Schießplatz</label><select onchange="db.last.rangeId=this.value;save();renderCalc()"><option value="">– freie Distanz –</option>${db.ranges.map(r=>`<option value="${r.id}"${r.id===L.rangeId?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div></div>`;
+  if(!rg)h+=`<div class="row"><div><label>Distanz (m)</label><input inputmode="decimal" value="${esc(L.d)}" oninput="db.last.d=num(this.value);save();results()"></div><div><label>Neigung (°)</label><input inputmode="decimal" value="${esc(L.incl)}" oninput="db.last.incl=num(this.value);save();results()"></div></div>`;
+  else if(rg.notes)h+=`<div class="note">${esc(rg.notes)}</div>`;
+  h+=`</div><div class="card"><h2>Wetter & Wind</h2><div class="row">
+   <div><label>Temp. (°C)</label><input inputmode="decimal" data-w="t" value="${esc(w.t)}"></div>
+   <div><label>Druck (hPa)</label><input inputmode="decimal" data-w="p" value="${esc(w.p)}"></div>
+   <div><label>Feuchte (%)</label><input inputmode="decimal" data-w="rh" value="${esc(w.rh)}"></div></div>
+   <div class="row"><div><label>Wind (m/s)</label><input inputmode="decimal" data-w="ws" value="${esc(w.ws)}"></div>
+   <div><label>Wind aus (Uhr)</label><input inputmode="decimal" data-w="wc" value="${esc(w.wc)}"></div></div>
+   <div class="btns"><button class="b ${K5.dev?'':'s'}" onclick="K5.dev?kestrelOff():kestrelOn()">${K5.dev?'Kestrel trennen':'Kestrel verbinden'}</button><button class="b s" id="wxbtn" onclick="fetchWx()">Wetter holen</button></div>
+   <div class="mut" id="wxsrc" style="margin-top:6px">${wxSrcText()}</div>
+   <div id="kwind"></div>
+   <div class="mut" style="margin-top:6px">Druck = Stationsdruck vor Ort (nicht auf Meereshöhe umgerechnet).</div></div>
+   <div class="card" id="res"></div>`;
+  app.innerHTML=h;
+  app.querySelectorAll('[data-w]').forEach(el=>el.oninput=()=>{const k=el.dataset.w;db.weather[k]=num(el.value);if(['t','p','rh'].includes(k)){db.weather.src=null;const q=document.getElementById('wxsrc');if(q)q.innerHTML=wxSrcText();}save();results();});
+  results();
+}
+function results(){
+  const el=document.getElementById('res');if(!el)return;
+  const L=db.last,w=db.weather,r=db.rifles.find(x=>x.id===L.rifleId),b=r&&db.bullets.find(x=>x.id===r.bulletId);
+  if(!b){el.innerHTML=`<div class="mut">Dem Gewehr ist kein Geschoss zugeordnet.</div>`;return;}
+  if([w.t,w.p,w.rh].some(v=>v==null)){el.innerHTML=`<div class="mut">Bitte Temperatur, Druck und Feuchte eingeben.</div>`;return;}
+  const rg=db.ranges.find(x=>x.id===L.rangeId);
+  const tg=rg?rg.lanes.map(l=>({d:l.d,incl:l.incl??rg.defIncl??0})):(L.d>0?[{d:L.d,incl:L.incl||0}]:[]);
+  if(!tg.length){el.innerHTML=`<div class="mut">Keine Distanz angegeben.</div>`;return;}
+  const moa=r.unit==='MOA',k=moa?1/0.290888:1,cl=r.click>0?r.click:null;
+  const out=solve(r,b,w,tg);
+  const fmtUp=v=>Math.abs(v*k)<0.05?'0':(v>0?'↑':'↓')+f1(Math.abs(v*k));
+  const fmtSide=v=>Math.abs(v*k)<0.05?'0':(v>0?'R':'L')+f1(Math.abs(v*k));
+  const clk=v=>cl?Math.round(Math.abs(v*k)/cl):'';
+  let h=`<h2>Korrekturen (${moa?'MOA':'MRAD'})</h2><table><tr><th>Dist.</th><th>Neig.</th><th>Höhe</th><th>Klicks</th><th>Seite</th><th>Klicks</th><th>v m/s</th></tr>`;
+  h+=out.map(o=>o.err?`<tr><td>${o.d} m</td><td colspan="6">nicht berechenbar</td></tr>`:
+    `<tr><td>${o.d} m</td><td>${o.incl?f1(o.incl)+'°':'–'}</td><td class="big">${fmtUp(o.up)}</td><td>${clk(o.up)}</td><td class="big">${fmtSide(o.side)}</td><td>${clk(o.side)}</td><td>${Math.round(o.v)}</td></tr>`).join('');
+  h+=`</table>`;
+  const o0=out.find(o=>!o.err);
+  if(o0)h+=`<div class="mut" style="margin-top:8px">${o0.sg?`Stabilität SG ${f1(o0.sg,2)} – Drallabdrift eingerechnet.`:'Drallabdrift nicht eingerechnet (Geschosslänge und Drall fehlen).'}</div>`;
+  el.innerHTML=h;
+}
+// ---------- Wetter: Rangfolge Kestrel > DWD-Messstation > Wettermodell ----------
+function wxSrcText(){
+  const w=db.weather;if(!w.src)return 'Quelle: von Hand eingetragen';
+  const t=w.time?new Date(w.time).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';
+  return 'Quelle: '+esc(w.src)+(t?' · '+t:'');
+}
+function setWx(t,p,rh,src){
+  const w=db.weather;
+  if(t!=null)w.t=Math.round(t*10)/10; if(p!=null)w.p=Math.round(p*10)/10; if(rh!=null)w.rh=Math.round(rh);
+  w.src=src;w.time=Date.now();
+  if(tab==='calc'&&!edit){
+    app.querySelectorAll('[data-w]').forEach(el=>{const k=el.dataset.w;if(['t','p','rh'].includes(k)&&document.activeElement!==el)el.value=w[k];});
+    const s=document.getElementById('wxsrc');if(s)s.innerHTML=wxSrcText();
+    results();
+  }
+}
+const getPos=()=>new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error('Standort nicht verfügbar'));navigator.geolocation.getCurrentPosition(ok,no,{timeout:15000,maximumAge:600000});});
+async function fetchWx(){
+  if(K5.dev&&K5.last&&Date.now()-K5.last<30000){alert('Der Kestrel ist verbunden und liefert die Wetterwerte laufend.');return;}
+  const btn=document.getElementById('wxbtn');btn.textContent='Hole Daten …';
+  try{
+    const pos=await getPos(),la=pos.coords.latitude.toFixed(3),lo=pos.coords.longitude.toFixed(3);
+    // Höhe des Standorts (für Umrechnung des Meeresspiegeldrucks in Stationsdruck)
+    let elev=null;
+    try{const e=await(await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${la}&longitude=${lo}`)).json();elev=e.elevation?.[0]??null;}catch(e){}
+    // 1. Echte Messung einer DWD-Station in der Nähe (über Bright Sky)
+    try{
+      if(elev==null)throw 0;
+      const j=await(await fetch(`https://api.brightsky.dev/current_weather?lat=${la}&lon=${lo}&max_dist=30000`)).json();
+      const w=j.weather,src=(j.sources||[]).find(x=>x.id===w.source_id);
+      const age=Date.now()-new Date(w.timestamp).getTime();
+      if(w.temperature==null||w.pressure_msl==null||w.relative_humidity==null||age>3*3600e3)throw 0;
+      const T=w.temperature,p=w.pressure_msl*Math.pow(1-0.0065*elev/(T+0.0065*elev+273.15),5.257);
+      setWx(T,p,w.relative_humidity,`DWD-Station ${src?src.station_name+' ('+Math.round(src.distance/1000)+' km)':''}`);
+      save();btn.textContent='Wetter holen';return;
+    }catch(e){}
+    // 2. Wettermodell (DWD ICON über Open-Meteo)
+    const j=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,surface_pressure&models=icon_seamless`)).json(),c=j.current;
+    setWx(c.temperature_2m,c.surface_pressure,c.relative_humidity_2m,'Wettermodell DWD ICON (keine Messung)');save();
+  }catch(e){alert('Wetterdaten konnten nicht geladen werden'+(e&&e.message?': '+e.message:'.'));}
+  btn.textContent='Wetter holen';
+}
+
+// ---------- Kestrel 5x00 über Bluetooth (Chrome auf Android) ----------
+const K5={dev:null,last:0,ws:null,lastSave:0,
+  S:'03290000-eab4-dea1-b24e-44ec023874db',ATM:'03290310-eab4-dea1-b24e-44ec023874db',SET:'03290101-eab4-dea1-b24e-44ec023874db'};
+async function kestrelOn(){
+  if(!navigator.bluetooth){alert('Bluetooth im Browser geht nur mit Chrome auf Android. Bitte die Seite in Chrome öffnen.');return;}
+  try{
+    const dev=await navigator.bluetooth.requestDevice({filters:[{services:[K5.S]},{namePrefix:'K5'},{namePrefix:'Kestrel'}],optionalServices:[K5.S]});
+    dev.addEventListener('gattserverdisconnected',()=>{K5.dev=null;K5.ws=null;if(tab==='calc'&&!edit)renderCalc();});
+    const srv=await(await dev.gatt.connect()).getPrimaryService(K5.S);
+    const ch=await srv.getCharacteristic(K5.ATM);
+    ch.addEventListener('characteristicvaluechanged',e=>kestrelData(e.target.value));
+    await ch.startNotifications();
+    // Wie Strelok: Übertragungs-Einstellung im Kestrel setzen (Byte 4 = 2)
+    try{const sc=await srv.getCharacteristic(K5.SET),v=await sc.readValue(),a=new Uint8Array(v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength));if(a.length>4&&a[4]!==2){a[4]=2;await sc.writeValue(a);}}catch(e){}
+    K5.dev=dev;if(tab==='calc'&&!edit)renderCalc();
+  }catch(e){if(e.name!=='NotFoundError')alert('Kestrel-Verbindung fehlgeschlagen: '+e.message);}
+}
+function kestrelOff(){try{K5.dev?.gatt.disconnect();}catch(e){}K5.dev=null;K5.ws=null;renderCalc();}
+function kestrelData(dv){
+  if(dv.byteLength<10)return;
+  const ws=dv.getUint16(0,true)/1000,tRaw=dv.getUint16(2,true),rh=dv.getUint16(6,true)/100,p=dv.getUint16(8,true)/10;
+  const t=tRaw===0x8001?null:dv.getInt16(2,true)/100;
+  if(p<500||p>1100||rh>100)return;
+  K5.last=Date.now();K5.ws=ws;
+  setWx(t,p,rh,'Kestrel (live)');
+  const kw=document.getElementById('kwind');
+  if(kw)kw.innerHTML=`<div class="btns"><button class="b s" onclick="db.weather.ws=${f1(ws)};save();renderCalc()">Kestrel-Wind übernehmen: ${f1(ws)} m/s</button></div>`;
+  if(Date.now()-K5.lastSave>5000){K5.lastSave=Date.now();save();}
+}
+
+// ---------- Geschossdatenbank ----------
+const DBKEY='ballistik_geschosse';let GDB=null;
+function gdb(){if(GDB)return GDB;try{const j=JSON.parse(localStorage.getItem(DBKEY));if(j&&j.rows)GDB=j.rows;}catch(e){}return GDB;}
+function dbPick(){
+  const rows=gdb();
+  if(!rows){app.innerHTML=`<div class="card"><h2>Geschossdatenbank</h2><div class="mut">Noch keine Datenbank auf diesem Handy. Lade die Datei „geschosse.json“ einmal unter „Daten“ → „Geschossdatenbank laden“.</div><div class="btns"><button class="b" onclick="go('data')">Zu Daten</button><button class="b s" onclick="render()">Zurück</button></div></div>`;return;}
+  const vendors=[...new Set(rows.map(r=>r[0]))];
+  const top=['Hornady','Lapua','Berger','Sierra','Nosler','Barnes','RWS','Norma','Swift'].filter(v=>vendors.includes(v));
+  const vs=[...top,...vendors.filter(v=>!top.includes(v)).sort((a,b)=>a.localeCompare(b))];
+  app.innerHTML=`<div class="card"><h2>Aus Datenbank wählen</h2>
+   <label>Hersteller</label><select id="q_v"><option value="">alle</option>${vs.map(v=>`<option>${esc(v)}</option>`).join('')}</select>
+   <div class="row"><div><label>Durchmesser (mm)</label><input id="q_d" inputmode="decimal" placeholder="z. B. 7,82"></div><div><label>Gewicht (gr)</label><input id="q_w" inputmode="decimal"></div></div>
+   <label>Name enthält</label><input id="q_n" placeholder="z. B. ELD, Scenar, Hybrid">
+   <div class="btns"><button class="b s" onclick="render()">Zurück</button></div></div><div class="card" id="q_res"></div>`;
+  ['q_v','q_d','q_w','q_n'].forEach(id=>document.getElementById(id).oninput=dbFilter);
+  dbFilter();
+}
+let dbHits=[];
+function dbFilter(){
+  const v=document.getElementById('q_v').value,d=num(document.getElementById('q_d').value),w=num(document.getElementById('q_w').value),n=document.getElementById('q_n').value.trim().toLowerCase();
+  dbHits=gdb().filter(r=>(!v||r[0]===v)&&(d==null||Math.abs(r[2]-d)<0.06)&&(w==null||Math.abs(r[3]-w)<0.6)&&(!n||(r[0]+' '+r[1]).toLowerCase().includes(n)));
+  const show=dbHits.slice(0,80);
+  document.getElementById('q_res').innerHTML=(dbHits.length?`<div class="mut">${dbHits.length} Treffer${dbHits.length>80?' – erste 80, bitte weiter eingrenzen':''}</div>`:'<div class="mut">Keine Treffer.</div>')+
+    show.map((r,i)=>`<div class="item" onclick="dbTake(${i})"><div>${esc(r[0])} ${esc(r[1])}</div><div class="mut">${r[2]} mm · ${r[3]} gr · ${r[5]} ${Array.isArray(r[6])?'Mehrfach-BC '+r[6][0][0]:r[6]}${r[4]?' · '+r[4]+' mm lang':''}</div></div>`).join('');
+}
+function dbTake(i){
+  const r=dbHits[i],multi=Array.isArray(r[6]);
+  const o={id:uid(),name:`${r[0]} ${r[1]} ${r[3]} gr`,caliber:r[2],weight:r[3],length:r[4]||null,model:r[5],bc:multi?r[6][0][0]:r[6]};
+  if(multi)o.bcSteps=r[6];
+  edit={kind:'bullets',o,isNew:true};tab='bullets';render();
+}
+function importGdb(file){
+  if(!file)return;const fr=new FileReader();
+  fr.onload=()=>{try{const j=JSON.parse(fr.result);if(j.format!=='ballistik-geschosse'||!Array.isArray(j.rows))throw 0;
+    localStorage.setItem(DBKEY,JSON.stringify(j));GDB=j.rows;alert(j.rows.length+' Geschosse geladen.');renderData();}
+    catch(e){alert('Das ist keine gültige Geschossdatenbank.');}};
+  fr.readAsText(file);
+}
+
+// ---------- Daten sichern ----------
+function renderData(){
+  app.innerHTML=`<div class="card"><h2>Sicherung</h2><div class="mut">Alle Daten liegen nur auf diesem Handy. Für einen Handywechsel: hier exportieren, Datei aufs neue Handy schicken, dort importieren.</div>
+  <div class="btns"><button class="b" onclick="exportData()">Exportieren</button><button class="b s" onclick="document.getElementById('imp').click()">Importieren</button></div>
+  <input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="importData(this.files[0])">
+  <div class="mut" style="margin-top:10px">${db.rifles.length} Gewehre · ${db.bullets.length} Geschosse · ${db.ranges.length} Plätze</div></div>
+  <div class="card"><h2>Geschossdatenbank</h2><div class="mut">${gdb()?gdb().length+' Geschosse auf diesem Handy.':'Noch nicht geladen.'} Die Datei „geschosse.json“ wird einmal pro Handy geladen.</div>
+  <div class="btns"><button class="b s" onclick="document.getElementById('gimp').click()">Geschossdatenbank laden</button></div>
+  <input type="file" id="gimp" accept=".json,application/json" style="display:none" onchange="importGdb(this.files[0])"></div>`;
+}
+function exportData(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));
+  a.download='ballistik-sicherung-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+}
+function importData(file){
+  if(!file)return;const fr=new FileReader();
+  fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!d.version||!Array.isArray(d.rifles))throw 0;
+    if(confirm('Alle aktuellen Daten durch die Sicherung ersetzen?')){db=Object.assign(blank(),d);save();go('calc');}}
+    catch(e){alert('Die Datei ist keine gültige Sicherung.');}};
+  fr.readAsText(file);
+}
+render();
+</script>
+</body>
+</html>
