@@ -289,16 +289,20 @@ function results(){
   const fmtUp=v=>Math.abs(v*k)<0.05?'0':(v>0?'↑ ':'↓ ')+f1(Math.abs(v*k));
   const fmtSide=v=>Math.abs(v*k)<0.05?'0':(v>0?'R ':'L ')+f1(Math.abs(v*k));
   const clk=v=>cl?Math.round(Math.abs(v*k)/cl)+' Klicks':'';
+  // Klicks groß, Winkel klein (ohne Klickwert: Winkel groß)
+  const nC=v=>Math.round(Math.abs(v*k)/cl);
+  const bigU=v=>cl?(nC(v)===0?'0':(v>0?'↑ ':'↓ ')+nC(v)):fmtUp(v), bigS=v=>cl?(nC(v)===0?'0':(v>0?'R ':'L ')+nC(v)):fmtSide(v);
+  const smU=v=>cl?fmtUp(v)+' '+U:'', smS=v=>cl?fmtSide(v)+' '+U:'';
   let sel=Math.min(L.lane||0,out.length-1);if(!rg)sel=0;
   const o=out[sel];
   let h='';
   if(o.err)h+=`<div class="hero"><div class="top"><b>${o.d} m</b></div><div class="foot">Für diese Distanz nicht berechenbar.</div></div>`;
   else h+=`<div class="hero"><div class="top"><b>${o.d} m</b><span>${o.incl?'Neigung '+f1(o.incl)+'°':'eben'} · ${U}</span></div>
-   <div class="vals"><div class="val"><div class="lbl">Höhe</div><div class="num">${fmtUp(o.up)}</div><div class="clk">${clk(o.up)}</div></div>
-   <div class="val"><div class="lbl">Seite</div><div class="num">${fmtSide(o.side)}</div><div class="clk">${clk(o.side)}</div></div></div>
+   <div class="vals"><div class="val"><div class="lbl">Höhe${cl?' · Klicks':''}</div><div class="num">${bigU(o.up)}</div><div class="clk">${smU(o.up)}</div></div>
+   <div class="val"><div class="lbl">Seite${cl?' · Klicks':''}</div><div class="num">${bigS(o.side)}</div><div class="clk">${smS(o.side)}</div></div></div>
    <div class="foot">${Math.round(o.v0e)!==Math.round(r.v0)?'V0 '+Math.round(o.v0e)+' m/s (Pulvertemp.) · ':''}Auftreffgeschwindigkeit ${Math.round(o.v)} m/s · Flugzeit ${f1(o.t,2)} s${o.sg?'':' · ohne Drallabdrift'}</div></div>`;
   if(rg&&out.length>1)h+=`<div class="lanes">`+out.map((x,i)=>`<div class="lane${i===sel?' sel':''}" onclick="db.last.lane=${i};save();results()"><div class="d">${x.d} m<small>${x.incl?f1(x.incl)+'°':'eben'}</small></div>`+
-    (x.err?`<div class="u">–</div><div class="s">–</div>`:`<div class="u">${fmtUp(x.up)}<small class="c">${clk(x.up)}</small></div><div class="s">${fmtSide(x.side)}<small class="c">${clk(x.side)}</small></div>`)+`</div>`).join('')+`</div>`;
+    (x.err?`<div class="u">–</div><div class="s">–</div>`:`<div class="u">${bigU(x.up)}<small class="c">${smU(x.up)}</small></div><div class="s">${bigS(x.side)}<small class="c">${smS(x.side)}</small></div>`)+`</div>`).join('')+`</div>`;
   el.innerHTML=h;
 }
 // ---------- Wetter: Rangfolge Kestrel > DWD-Messstation > Wettermodell ----------
