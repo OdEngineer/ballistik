@@ -154,6 +154,13 @@ function sgLive(){const el=document.getElementById('sgLive');if(!el)return;
   if(!b){el.innerHTML='';return;}
   if(!b.length||!b.caliber||!tw||!v0){el.innerHTML='<div class="mut">Stabilität: '+(!b.length||!b.caliber?'beim Geschoss fehlen Länge oder Durchmesser':'Drall und V0 eintragen')+'</div>';return;}
   el.innerHTML='<div class="mut" style="margin-bottom:4px">Stabilität bei 15 °C / 1013 hPa:</div>'+sgBadge(stability(b,{v0,twist:tw},{t:15,p:1013.25}));}
+// Patronen mit Geschossdurchmesser (mm)
+const CARTS=[['.223 Rem',5.69],['.243 Win',6.17],['6 mm Creedmoor',6.17],['6,5 Creedmoor',6.71],['6,5×55',6.71],['6,5 PRC',6.71],['.270 Win',7.04],['7 mm-08',7.21],['7×64',7.21],['7 mm Rem Mag',7.21],['.308 Win',7.82],['.30-06',7.82],['.300 Win Mag',7.82],['.300 PRC',7.82],['8×57 IS',8.2],['8×68 S',8.2],['.338 Lapua Mag',8.59],['9,3×62',9.3]];
+const fitsBore=(b,bore)=>!bore||!b.caliber||Math.abs(b.caliber-bore)<0.04;
+function bulletOpts(bore){const l=db.bullets.filter(b=>fitsBore(b,bore)).map(b=>[b.id,b.name+(b.caliber?'':' (Durchmesser unbekannt)')]);return l.length?l:[['','– kein passendes Geschoss angelegt –']];}
+function cartPick(v){const c=CARTS.find(x=>x[0]===v);const el=document.getElementById('f_bore');if(c&&el){el.value=String(c[1]).replace('.',',');refreshBullets();}}
+function refreshBullets(){const sel=document.getElementById('f_bulletId');if(!sel)return;const bore=num(document.getElementById('f_bore')?.value);const cur=sel.value;
+  const o=bulletOpts(bore);sel.innerHTML=o.map(([a,b])=>`<option value="${esc(a)}"${a===cur?' selected':''}>${esc(b)}</option>`).join('');sgLive();}
 const SCHEMA={
   bullets:{title:'Geschosse',one:'Geschoss',req:['name','weight','bc'],
     sub:o=>`${o.weight??'?'} gr · BC ${o.bc??'?'} ${o.model||'G7'}`,
@@ -168,7 +175,9 @@ const SCHEMA={
     sub:o=>{const b=db.bullets.find(x=>x.id===o.bulletId);const sg=b&&o.v0?stability(b,o,{t:15,p:1013.25}):null;return `${b?esc(b.name):'kein Geschoss'} · V0 ${o.v0??'?'} m/s · Fleck ${o.zero??'?'} m${o.zeroIncl?' bei '+o.zeroIncl+'°':''}${sg?'<div style="margin-top:5px">'+sgBadge(sg)+'</div>':''}`;},
     fields:[
       {k:'name',l:'Name'},
-      {k:'bulletId',l:'Geschoss',opts:()=>db.bullets.map(b=>[b.id,b.name])},
+      {k:'cart',l:'Patrone (setzt den Geschossdurchmesser)',opts:()=>[['','– andere / selbst eintragen –'],...CARTS.map(c=>[c[0],c[0]+' – '+String(c[1]).replace('.',',')+' mm'])],on:'cartPick(this.value)'},
+      {k:'bore',l:'Geschossdurchmesser (mm) – nur passende Geschosse werden angeboten',n:1,on:'refreshBullets()'},
+      {k:'bulletId',l:'Geschoss',opts:()=>bulletOpts(edit&&edit.o.bore)},
       {k:'v0',l:'V0 (m/s)',n:1},
       {k:'v0Temp',l:'Temperatur bei der V0-Messung (°C)',n:1},
       {k:'v0b',l:'2. Messung: V0 (m/s, optional – z. B. im Winter)',n:1},
@@ -229,7 +238,7 @@ function field(f,o){
   const v=o[f.k];
   if(f.opts)return `<label>${f.l}</label><select id="f_${f.k}"${f.on?` onchange="${f.on}"`:''}>${f.opts().map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
   if(f.area)return `<label>${f.l}</label><textarea id="f_${f.k}">${esc(v)}</textarea>`;
-  return `<label>${f.l}</label><input id="f_${f.k}" ${f.n?'inputmode="decimal"':''} value="${esc(v)}">`;
+  return `<label>${f.l}</label><input id="f_${f.k}" ${f.n?'inputmode="decimal"':''}${f.on?` oninput="${f.on}"`:''} value="${esc(v)}">`;
 }
 function renderEdit(){
   const{kind,o,isNew}=edit,s=SCHEMA[kind];
@@ -258,6 +267,7 @@ function saveEdit(){
   readForm();const{kind,o,isNew}=edit,s=SCHEMA[kind];
   const miss=s.req.filter(k=>o[k]==null||o[k]==='');
   if(miss.length){alert('Bitte ausfüllen: '+miss.map(k=>s.fields.find(f=>f.k===k).l).join(', '));return;}
+  if(kind==='rifles'){const bb=db.bullets.find(x=>x.id===o.bulletId);if(bb&&!fitsBore(bb,o.bore)){alert('Das Geschoss ('+String(bb.caliber).replace('.',',')+' mm) passt nicht zum Geschossdurchmesser des Gewehrs ('+String(o.bore).replace('.',',')+' mm).');return;}}
   if(kind==='rifles'&&o.v0b!=null&&o.v0bTemp!=null&&o.v0Temp!=null&&o.v0bTemp!==o.v0Temp){o.v0Sens=Math.round((o.v0b-o.v0)/(o.v0bTemp-o.v0Temp)*100)/100;alert('V0-Änderung: '+String(o.v0Sens).replace('.',',')+' m/s pro °C');}
   if(kind==='ranges')o.lanes=o.lanes.filter(l=>l.d!=null&&l.d>0).sort((a,b)=>a.d-b.d);
   if(isNew)db[kind].push(o);else db[kind][db[kind].findIndex(x=>x.id===o.id)]=o;
@@ -300,6 +310,7 @@ function results(){
   const el=document.getElementById('res');if(!el)return;
   const L=db.last,w=db.weather,r=db.rifles.find(x=>x.id===L.rifleId),b=r&&db.bullets.find(x=>x.id===r.bulletId);
   if(!b){el.innerHTML=`<div class="mut">Dem Gewehr ist kein Geschoss zugeordnet.</div>`;return;}
+  if(!fitsBore(b,r.bore)){el.innerHTML=`<div class="note">Achtung: Das Geschoss (${b.caliber} mm) passt nicht zum Kaliber des Gewehrs (${r.bore} mm). Bitte beim Gewehr ein passendes Geschoss wählen.</div>`;return;}
   if([w.t,w.p,w.rh].some(v=>v==null)){el.innerHTML=`<div class="mut">Bitte Temperatur, Druck und Feuchte eingeben.</div>`;return;}
   const rg=db.ranges.find(x=>x.id===L.rangeId);
   const tg=rg?rg.lanes.map(l=>({d:l.d,incl:l.incl??rg.defIncl??0})):(L.d>0?[{d:L.d,incl:L.incl||0}]:[]);
