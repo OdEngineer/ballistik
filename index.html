@@ -106,21 +106,24 @@ function stability(b,r,w){
   return sg;
 }
 // Ergebnis je Ziel: Höhe in mrad (+ = hoch), Seite in mrad (+ = rechts korrigieren)
+// V0 je nach Pulvertemperatur (lineare Temperaturempfindlichkeit)
+function v0At(r,T){return (r.v0Sens&&r.v0Temp!=null&&T!=null)?r.v0+r.v0Sens*(T-r.v0Temp):r.v0;}
 function solve(r,b,w,targets){
   const{rho,c}=atmo(w.t,w.p,w.rh);
   const steps=Array.isArray(b.bcSteps)&&b.bcSteps.length>1?b.bcSteps:null;
-  const p={v0:r.v0,bc:b.bc,steps,model:b.model,sh:r.sightH/1000,rho,c};
+  const v0e=v0At(r,w.pt??w.t);
+  const p={v0:v0e,bc:b.bc,steps,model:b.model,sh:r.sightH/1000,rho,c};
   // Fleck: mit Neigung und (optional) Wetter vom Einschießtag
   const za0=(r.zeroT!=null||r.zeroP!=null)?atmo(r.zeroT??w.t,r.zeroP??w.p,w.rh):{rho,c};
-  const za=zeroAngle(Object.assign({},p,{rho:za0.rho,c:za0.c}),r.zero,(r.zeroIncl||0)*Math.PI/180), sg=stability(b,r,w);
+  const za=zeroAngle(Object.assign({},p,{rho:za0.rho,c:za0.c,v0:r.zeroT!=null?v0At(r,r.zeroT):v0e}),r.zero,(r.zeroIncl||0)*Math.PI/180), sg=stability(b,Object.assign({},r,{v0:v0e}),w);
   const wc=(w.ws||0)*Math.sin((w.wc||0)*Math.PI/6); // + = Wind von rechts
   return targets.map(tg=>{
     const s=sim(p,za,(tg.incl||0)*Math.PI/180,tg.d);
     if(!s)return{d:tg.d,incl:tg.incl,err:true};
-    const lag=s.t-tg.d/r.v0;
+    const lag=s.t-tg.d/v0e;
     let disp=-wc*lag; // Treffpunktverlagerung, + = rechts
     if(sg){const sd=1.25*(sg+1.2)*Math.pow(s.t,1.83)*0.0254;disp+=(r.twistDir==='L'?-sd:sd);}
-    return{d:tg.d,incl:tg.incl,up:-s.y/tg.d*1000,side:-disp/tg.d*1000,t:s.t,v:s.v,e:0.5*b.weight*0.0000647989*s.v*s.v,sg};
+    return{v0e,d:tg.d,incl:tg.incl,up:-s.y/tg.d*1000,side:-disp/tg.d*1000,t:s.t,v:s.v,e:0.5*b.weight*0.0000647989*s.v*s.v,sg};
   });
 }
 // SOLVER END
@@ -153,6 +156,8 @@ const SCHEMA={
       {k:'name',l:'Name'},
       {k:'bulletId',l:'Geschoss',opts:()=>db.bullets.map(b=>[b.id,b.name])},
       {k:'v0',l:'V0 (m/s)',n:1},
+      {k:'v0Temp',l:'Temperatur bei der V0-Messung (°C)',n:1},
+      {k:'v0Sens',l:'V0-Änderung pro °C (m/s, z. B. 0,5 – leer = keine)',n:1},
       {k:'sightH',l:'Visierhöhe über Laufachse (mm)',n:1},
       {k:'zero',l:'Fleckschussentfernung (m)',n:1},
       {k:'zeroIncl',l:'Neigung beim Einschießen (°, minus = bergab, leer = eben)',n:1},
@@ -261,7 +266,8 @@ function renderCalc(){
    <div><label>Druck (hPa)</label><input inputmode="decimal" data-w="p" value="${esc(w.p)}"></div>
    <div><label>Feuchte (%)</label><input inputmode="decimal" data-w="rh" value="${esc(w.rh)}"></div></div>
    <div class="row"><div><label>Wind (m/s)</label><input inputmode="decimal" data-w="ws" value="${esc(w.ws)}"></div>
-   <div><label>Wind aus (Uhr)</label><input inputmode="decimal" data-w="wc" value="${esc(w.wc)}"></div></div>
+   <div><label>Wind aus (Uhr)</label><input inputmode="decimal" data-w="wc" value="${esc(w.wc)}"></div>
+   <div><label>Pulver (°C)</label><input inputmode="decimal" data-w="pt" placeholder="= Luft" value="${esc(w.pt)}"></div></div>
    <div class="btns"><button class="b ${K5.dev?'':'s'}" onclick="K5.dev?kestrelOff():kestrelOn()">${K5.dev?'Kestrel trennen':'Kestrel verbinden'}</button><button class="b s" id="wxbtn" onclick="fetchWx()">Wetter holen</button></div>
    <div class="mut" id="wxsrc" style="margin-top:6px">${wxSrcText()}</div>
    <div id="kwind"></div>
@@ -290,7 +296,7 @@ function results(){
   else h+=`<div class="hero"><div class="top"><b>${o.d} m</b><span>${o.incl?'Neigung '+f1(o.incl)+'°':'eben'} · ${U}</span></div>
    <div class="vals"><div class="val"><div class="lbl">Höhe</div><div class="num">${fmtUp(o.up)}</div><div class="clk">${clk(o.up)}</div></div>
    <div class="val"><div class="lbl">Seite</div><div class="num">${fmtSide(o.side)}</div><div class="clk">${clk(o.side)}</div></div></div>
-   <div class="foot">Auftreffgeschwindigkeit ${Math.round(o.v)} m/s · Flugzeit ${f1(o.t,2)} s${o.sg?'':' · ohne Drallabdrift'}</div></div>`;
+   <div class="foot">${Math.round(o.v0e)!==Math.round(r.v0)?'V0 '+Math.round(o.v0e)+' m/s (Pulvertemp.) · ':''}Auftreffgeschwindigkeit ${Math.round(o.v)} m/s · Flugzeit ${f1(o.t,2)} s${o.sg?'':' · ohne Drallabdrift'}</div></div>`;
   if(rg&&out.length>1)h+=`<div class="lanes">`+out.map((x,i)=>`<div class="lane${i===sel?' sel':''}" onclick="db.last.lane=${i};save();results()"><div class="d">${x.d} m<small>${x.incl?f1(x.incl)+'°':'eben'}</small></div>`+
     (x.err?`<div class="u">–</div><div class="s">–</div>`:`<div class="u">${fmtUp(x.up)}<small class="c">${clk(x.up)}</small></div><div class="s">${fmtSide(x.side)}<small class="c">${clk(x.side)}</small></div>`)+`</div>`).join('')+`</div>`;
   el.innerHTML=h;
