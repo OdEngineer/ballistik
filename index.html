@@ -53,6 +53,8 @@ h2{font-size:17px;margin:0 0 6px}
 .lane .u,.lane .s{flex:1;text-align:right;font-size:24px;font-weight:800;color:var(--acc)}
 .lane .s{color:var(--head)}
 .lane small.c{display:block;font-size:12px;font-weight:600;color:var(--mut)}
+.sg{display:inline-block;padding:3px 9px;border-radius:8px;font-weight:700;font-size:13px;color:#fff}
+.sg.r{background:#c92a2a}.sg.o{background:#e8590c}.sg.g{background:#2b8a3e}.sg.h{background:#5c940d}
 </style>
 </head>
 <body>
@@ -143,6 +145,15 @@ const app=document.getElementById('app');
 // Temperaturkoeffizienten laut Reload Swiss (Mittelwerte, m/s pro °C)
 const POWDERS=[['RS36','7,62×39',0.60],['RS40','.223 Rem',0.45],['RS50','.308 Win',0.70],['RS52','.308 Win',0.55],['RS60','8×68 S',0.25],['RS62','.270 Win',0.90],['RS70','.300 Win Mag',0.45],['RS76','7 mm Rem Mag',0.20],['RS80','.338 Lapua Mag',0.20]];
 function powderPick(v){const p=POWDERS.find(x=>x[0]===v);const el=document.getElementById('f_v0Sens');if(p&&el)el.value=String(p[2]).replace('.',',');}
+// Stabilitätsfaktor (Miller) farbig bewerten
+function sgBadge(sg){if(!sg)return '';const v=String(sg.toFixed(2)).replace('.',',');
+  const [c,t]=sg<1?['r','instabil']:sg<1.5?['o','schwach stabilisiert']:sg<=2?['g','optimal']:['h','hoch – unkritisch'];
+  return `<span class="sg ${c}">SG ${v} · ${t}</span>`;}
+function sgLive(){const el=document.getElementById('sgLive');if(!el)return;
+  const b=db.bullets.find(x=>x.id===document.getElementById('f_bulletId')?.value),tw=num(document.getElementById('f_twist')?.value),v0=num(document.getElementById('f_v0')?.value);
+  if(!b){el.innerHTML='';return;}
+  if(!b.length||!b.caliber||!tw||!v0){el.innerHTML='<div class="mut">Stabilität: '+(!b.length||!b.caliber?'beim Geschoss fehlen Länge oder Durchmesser':'Drall und V0 eintragen')+'</div>';return;}
+  el.innerHTML='<div class="mut" style="margin-bottom:4px">Stabilität bei 15 °C / 1013 hPa:</div>'+sgBadge(stability(b,{v0,twist:tw},{t:15,p:1013.25}));}
 const SCHEMA={
   bullets:{title:'Geschosse',one:'Geschoss',req:['name','weight','bc'],
     sub:o=>`${o.weight??'?'} gr · BC ${o.bc??'?'} ${o.model||'G7'}`,
@@ -154,7 +165,7 @@ const SCHEMA={
       {k:'model',l:'Widerstandsmodell',opts:()=>[['G7','G7'],['G1','G1']]},
       {k:'length',l:'Geschosslänge (mm, optional – für Drallabdrift)',n:1}]},
   rifles:{title:'Gewehre',one:'Gewehr',req:['name','bulletId','v0','sightH','zero'],
-    sub:o=>{const b=db.bullets.find(x=>x.id===o.bulletId);return `${b?esc(b.name):'kein Geschoss'} · V0 ${o.v0??'?'} m/s · Fleck ${o.zero??'?'} m${o.zeroIncl?' bei '+o.zeroIncl+'°':''}`;},
+    sub:o=>{const b=db.bullets.find(x=>x.id===o.bulletId);const sg=b&&o.v0?stability(b,o,{t:15,p:1013.25}):null;return `${b?esc(b.name):'kein Geschoss'} · V0 ${o.v0??'?'} m/s · Fleck ${o.zero??'?'} m${o.zeroIncl?' bei '+o.zeroIncl+'°':''}${sg?'<div style="margin-top:5px">'+sgBadge(sg)+'</div>':''}`;},
     fields:[
       {k:'name',l:'Name'},
       {k:'bulletId',l:'Geschoss',opts:()=>db.bullets.map(b=>[b.id,b.name])},
@@ -231,8 +242,10 @@ function renderEdit(){
     h+=(o.lanes||[]).map((l,i)=>`<div class="row" style="margin-bottom:6px"><div><input data-ld="${i}" inputmode="decimal" placeholder="Meter" value="${esc(l.d)}"></div><div><input data-li="${i}" inputmode="decimal" placeholder="Neigung °" value="${esc(l.incl)}"></div><button class="x" onclick="laneDel(${i})">✕</button></div>`).join('');
     h+=`<button class="b s" onclick="laneAdd()">+ Distanz</button>`;
   }
+  if(kind==='rifles')h+=`<div id="sgLive" style="margin-top:12px"></div>`;
   h+=`<div class="btns"><button class="b" onclick="saveEdit()">Speichern</button><button class="b s" onclick="edit=null;render()">Abbrechen</button>${isNew?'':'<button class="b d" onclick="delEdit()">Löschen</button>'}</div></div>`;
   app.innerHTML=h;
+  if(kind==='rifles'){['f_bulletId','f_twist','f_v0'].forEach(id=>{const e=document.getElementById(id);if(e){e.addEventListener('input',sgLive);e.addEventListener('change',sgLive);}});sgLive();}
 }
 function readForm(){
   const{kind,o}=edit;
@@ -307,7 +320,7 @@ function results(){
   else h+=`<div class="hero"><div class="top"><b>${o.d} m</b><span>${o.incl?'Neigung '+f1(o.incl)+'°':'eben'} · ${U}</span></div>
    <div class="vals"><div class="val"><div class="lbl">Höhe${cl?' · Klicks':''}</div><div class="num">${bigU(o.up)}</div><div class="clk">${smU(o.up)}</div></div>
    <div class="val"><div class="lbl">Seite${cl?' · Klicks':''}</div><div class="num">${bigS(o.side)}</div><div class="clk">${smS(o.side)}</div></div></div>
-   <div class="foot">${Math.round(o.v0e)!==Math.round(r.v0)?'V0 '+Math.round(o.v0e)+' m/s (Pulvertemp.) · ':''}Auftreffgeschwindigkeit ${Math.round(o.v)} m/s · Flugzeit ${f1(o.t,2)} s${o.sg?'':' · ohne Drallabdrift'}</div></div>`;
+   <div class="foot">${Math.round(o.v0e)!==Math.round(r.v0)?'V0 '+Math.round(o.v0e)+' m/s (Pulvertemp.) · ':''}Auftreffgeschwindigkeit ${Math.round(o.v)} m/s · Flugzeit ${f1(o.t,2)} s${o.sg?'':' · ohne Drallabdrift'}</div><div style="margin-top:8px">${o.sg?sgBadge(o.sg):'<span class="foot">Stabilität: Geschosslänge oder Drall fehlt</span>'}</div></div>`;
   if(rg&&out.length>1)h+=`<div class="lanes">`+out.map((x,i)=>`<div class="lane${i===sel?' sel':''}" onclick="db.last.lane=${i};save();results()"><div class="d">${x.d} m<small>${x.incl?f1(x.incl)+'°':'eben'}</small></div>`+
     (x.err?`<div class="u">–</div><div class="s">–</div>`:`<div class="u">${bigU(x.up)}<small class="c">${smU(x.up)}</small></div><div class="s">${bigS(x.side)}<small class="c">${smS(x.side)}</small></div>`)+`</div>`).join('')+`</div>`;
   el.innerHTML=h;
